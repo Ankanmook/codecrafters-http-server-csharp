@@ -11,24 +11,17 @@ server.Start();
 var socket = server.AcceptSocket(); // wait for client
 Console.WriteLine("Client connected.");
 
-var buffer =new byte[1024];
+var buffer = new byte[1024];
 var byteRead = socket.Receive(buffer); // receive request
-
-Console.WriteLine("Request received.");
-
-//converting byte to string
 var request = Encoding.UTF8.GetString(buffer,0, byteRead);
+Console.WriteLine("Request received.");
 
 var lines = request.Split("\r\n\r\n");
 var line = lines.First();
-var condition = line.Contains("GET / HTTP/1.1");
-if(condition){
-    var response = Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\n\r\n");
-    socket.Send(response); // send response
-}
-else{
-    var response = Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
-    socket.Send(response); // send response
-}
+var response = line.Contains("GET / HTTP/1.1") ?
+    Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\n\r\n") :
+    Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
 
+socket.Send(response); // send response
+Console.WriteLine("Response sent.");
 socket.Close();
