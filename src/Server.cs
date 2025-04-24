@@ -13,11 +13,16 @@ Console.WriteLine("Client connected.");
 
 var buffer = new byte[1024];
 var byteRead = socket.Receive(buffer); // receive request
-var request = Encoding.UTF8.GetString(buffer,0, byteRead);
+var request = Encoding.UTF8.GetString(buffer, 0, byteRead);
 Console.WriteLine("Request received.");
 
 var lines = request.Split("\r\n\r\n");
 var line = lines.First();
+
+var contentParts = line.Split(' ');
+var method = contentParts[0];
+var body = GetBodyFromRequestString(contentParts[1],"/echo/");
+var protocol = contentParts[2];
 var response = line.Contains("GET / HTTP/1.1") ?
     Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\n\r\n") :
     Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
@@ -25,3 +30,12 @@ var response = line.Contains("GET / HTTP/1.1") ?
 socket.Send(response); // send response
 Console.WriteLine("Response sent.");
 socket.Close();
+
+
+string GetBodyFromRequestString(string input, string stringToRemove)
+{
+    if(input.StartsWith(stringToRemove)){
+        return input.Substring(stringToRemove.Length);
+    }
+    return input;
+}
