@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.RegularExpressions;
 
 // You can use print statements as follows for debugging, they'll be visible when running tests.
 Console.WriteLine("Logs from your program will appear here!");
@@ -16,15 +17,16 @@ var byteRead = socket.Receive(buffer); // receive request
 var request = Encoding.UTF8.GetString(buffer, 0, byteRead);
 Console.WriteLine("Request received.");
 
-var lines = request.Split("\r\n\r\n");
+var lines = request.Split("\r\n");
 var line = lines.First();
 
 var contentParts = line.Split(' ');
 var method = contentParts[0];
 var body = GetBodyFromRequestString(contentParts[1],"/echo/");
 var protocol = contentParts[2];
-var response = line.Contains("GET / HTTP/1.1") ?
-    Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\n\r\n") :
+
+var response = Regex.IsMatch(line, @"^GET (/echo/.+|/) HTTP/1\.1$") ?
+    Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {body.Length}\r\n{body}") :
     Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
 
 socket.Send(response); // send response
@@ -34,8 +36,5 @@ socket.Close();
 
 string GetBodyFromRequestString(string input, string stringToRemove)
 {
-    if(input.StartsWith(stringToRemove)){
-        return input.Substring(stringToRemove.Length);
-    }
-    return input;
+    return input.StartsWith(stringToRemove) ? input[stringToRemove.Length..] : input;
 }
