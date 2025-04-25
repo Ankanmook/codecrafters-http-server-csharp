@@ -23,11 +23,11 @@ var userAgent = lines[3];
 var userAgentContent = GetBodyFromRequestString(userAgent, "User-Agent: ");
 
 var response = line.Contains("GET /user-agent HTTP/1.1") ?
-    Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {userAgentContent.Length}\r\n\r\n{userAgentContent}") :
+    Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length:{userAgentContent.Length}\r\n\r\n{userAgentContent}") :
     Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
 
 socket.Send(response); // send response
-Console.WriteLine("Response sent. ");
+Console.WriteLine("Response sent.");
 socket.Close();
 
 
