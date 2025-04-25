@@ -25,9 +25,15 @@ var method = contentParts[0];
 var body = GetBodyFromRequestString(contentParts[1],"/echo/");
 var protocol = contentParts[2];
 
+var userAgent = lines[3];
+var userAgentContent = GetBodyFromRequestString(userAgent, "User-Agent: "); //case insensitive
 
-var response = Regex.IsMatch(line, @"^GET (/echo/.+|/) HTTP/1\.1$") ?
-    Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {body.Length}\r\n\r\n{body}") :
+//response condition depends on 
+//contentType == text/plain
+//content-Lenght
+
+var response = line.Contains("GET /user-agent HTTP/1.1") ?
+    Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {userAgentContent.Length}\r\n\r\n{userAgentContent}") :
     Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
 
 socket.Send(response); // send response
@@ -37,5 +43,5 @@ socket.Close();
 
 string GetBodyFromRequestString(string input, string stringToRemove)
 {
-    return input.StartsWith(stringToRemove) ? input[stringToRemove.Length..] : input;
+    return input.ToLowerInvariant().StartsWith(stringToRemove.ToLowerInvariant()) ? input[stringToRemove.Length..] : input;
 }
