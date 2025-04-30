@@ -23,6 +23,7 @@ var userAgent = lines.FirstOrDefault(l => l.StartsWith("User-Agent:"));
 
 var isEcho = line.StartsWith("GET /echo/");
 var isUserAgent = line.StartsWith("GET /user-agent");
+var isRoot = line.StartsWith("GET / ") || line.StartsWith("GET /HTTP");
 
 var userAgentContent = isEcho ? GetBodyFromRequestString(line, "GET /echo/").Split(" ")[0]:
  isUserAgent && userAgent != null ? GetBodyFromRequestString(userAgent, "User-Agent: ") :
@@ -31,6 +32,8 @@ var userAgentContent = isEcho ? GetBodyFromRequestString(line, "GET /echo/").Spl
 
 var response = isEcho || isUserAgent ?
     Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {userAgentContent.Length}\r\n\r\n{userAgentContent}") :
+    isRoot ? 
+    Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 0\r\n\r\n") :
     Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
 
 socket.Send(response); // send response
