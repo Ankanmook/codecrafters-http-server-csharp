@@ -35,3 +35,4 @@ var response = line.Contains("GET /user-agent HTTP/1.1") ?
 socket.Send(response); // send response
 Console.WriteLine("Response sent.");
 socket.Close();
+
