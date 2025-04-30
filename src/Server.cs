@@ -21,11 +21,14 @@ var lines = request.Split("\r\n");
 var line = lines.First();
 var userAgent = lines[3];
 
-var userAgentContent = line.Contains("GET /user-agent") ? GetBodyFromRequestString(userAgent, "User-Agent: "): string.Empty;
-
+var userAgentContent = line.Contains("GET /echo") ? 
+ GetBodyFromRequestString(line, "GET /echo/").Split(" ")[0] :
+ line.Contains("GET /user-agent") ? GetBodyFromRequestString(userAgent, "User-Agent: ") :
+ string.Empty;
 
 var response = line.Contains("GET /") ?
-    Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {userAgentContent.Length}\r\n\r\n{userAgentContent}") :
+    Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {userAgentContent.Length}\r\n"+
+    "\r\n{userAgentContent}") :
     Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
 
 socket.Send(response); // send response
