@@ -19,11 +19,11 @@ Console.WriteLine("Request received.");
 
 var lines = request.Split("\r\n");
 var line = lines.First();
-var userAgent = lines[3];
+var userAgent = lines.FirstOrDefault(l => l.StartsWith("User-Agent:"));
 
 var userAgentContent = line.Contains("GET /echo") ? 
  GetBodyFromRequestString(line, "GET /echo/").Split(" ")[0]:
- line.Contains("GET /user-agent") ? GetBodyFromRequestString(userAgent, "User-Agent: ") :
+ line.Contains("GET /user-agent") && userAgent != null ? GetBodyFromRequestString(userAgent, "User-Agent: ") :
  string.Empty;
 
 var response = line.Contains("GET /") ?
