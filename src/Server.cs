@@ -30,10 +30,8 @@ var userAgentContent = isEcho ? GetBodyFromRequestString(line, "GET /echo/").Spl
  string.Empty;
 
 
-var response = isEcho || isUserAgent ?
+var response = isEcho || isUserAgent || isRoot?
     Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {userAgentContent.Length}\r\n\r\n{userAgentContent}") :
-    isRoot ? 
-    Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 0\r\n\r\n") :
     Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
 
 socket.Send(response); // send response
