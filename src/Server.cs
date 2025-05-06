@@ -27,12 +27,6 @@ async Task ProcessRequestAsyc(Socket socket)
         var buffer = new byte[1024];
         var bytesRead = await socket.ReceiveAsync(buffer); // receive request
 
-        if (bytesRead == 0)
-        {
-            Console.WriteLine("No data received.");
-            return;
-        }
-
         var request = Encoding.UTF8.GetString(buffer, 0, bytesRead);
         Console.WriteLine("Request received.");
 
@@ -50,8 +44,8 @@ async Task ProcessRequestAsyc(Socket socket)
 
 
         var response = isEcho || isUserAgent || isRoot ?
-            Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {userAgentContent.Length}\r\n\r\n{userAgentContent}") :
-            Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
+            BuildHttpResponse(200, "Ok", "text/plain", userAgentContent) :
+            BuildHttpResponse(404, "Not Found", string.Empty, string.Empty);
 
         await socket.SendAsync(response, SocketFlags.None); // send response
         Console.WriteLine("Response sent.");
@@ -68,8 +62,15 @@ async Task ProcessRequestAsyc(Socket socket)
     }
 }
 
+
 string GetBodyFromRequestString(string input, string stringToRemove)
 {
-    return input.ToLowerInvariant().StartsWith(stringToRemove.ToLowerInvariant()) ? input[stringToRemove.Length..] : input;
+    return input.StartsWith(stringToRemove, StringComparison.InvariantCultureIgnoreCase) ? input[stringToRemove.Length..] : input;
 }
 
+byte[] BuildHttpResponse(int statusCode, string status, string contentType, string content)
+{
+    return statusCode == 200 ?
+        Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\nContent-Type: {contentType}\r\nContent-Length: {content.Length}\r\n\r\n{content}") :
+        Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\n\r\n");
+}
