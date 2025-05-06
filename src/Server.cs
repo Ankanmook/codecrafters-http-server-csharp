@@ -16,35 +16,46 @@ while(true)
     var socket = await server.AcceptSocketAsync(); // wait for client
     Console.WriteLine("Client connected.");
 
-    ProcessRequestAsyc(socket);
+    // Run each connection in parallel
+    _ = ProcessRequestAsyc(socket);
 }
 
-void ProcessRequestAsyc(Socket socket)
+async Task ProcessRequestAsyc(Socket socket)
 {
-    var buffer = new byte[1024];
-    var byteRead = socket.Receive(buffer); // receive request
-    var request = Encoding.UTF8.GetString(buffer, 0, byteRead);
-    Console.WriteLine("Request received.");
+    try
+    {
+        var buffer = new byte[1024];
+        var byteRead = socket.Receive(buffer); // receive request
+        var request = Encoding.UTF8.GetString(buffer, 0, byteRead);
+        Console.WriteLine("Request received.");
 
-    var lines = request.Split("\r\n");
-    var line = lines.First();
-    var userAgent = lines.FirstOrDefault(l => l.StartsWith("User-Agent:"));
+        var lines = request.Split("\r\n");
+        var line = lines.First();
+        var userAgent = lines.FirstOrDefault(l => l.StartsWith("User-Agent:"));
 
-    var isEcho = line.StartsWith("GET /echo/");
-    var isUserAgent = line.StartsWith("GET /user-agent");
-    var isRoot = line.StartsWith("GET / ") || line.StartsWith("GET /HTTP");
+        var isEcho = line.StartsWith("GET /echo/");
+        var isUserAgent = line.StartsWith("GET /user-agent");
+        var isRoot = line.StartsWith("GET / ") || line.StartsWith("GET /HTTP");
 
-    var userAgentContent = isEcho ? GetBodyFromRequestString(line, "GET /echo/").Split(" ")[0] :
-     isUserAgent && userAgent != null ? GetBodyFromRequestString(userAgent, "User-Agent: ") :
-     string.Empty;
+        var userAgentContent = isEcho ? GetBodyFromRequestString(line, "GET /echo/").Split(" ")[0] :
+        isUserAgent && userAgent != null ? GetBodyFromRequestString(userAgent, "User-Agent: ") :
+        string.Empty;
 
 
-    var response = isEcho || isUserAgent || isRoot ?
-        Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {userAgentContent.Length}\r\n\r\n{userAgentContent}") :
-        Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
+        var response = isEcho || isUserAgent || isRoot ?
+            Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {userAgentContent.Length}\r\n\r\n{userAgentContent}") :
+            Encoding.UTF8.GetBytes("HTTP/1.1 404 Not Found\r\n\r\n");
 
-    socket.Send(response); // send response
-    Console.WriteLine("Response sent.");
+        socket.Send(response); // send response
+        Console.WriteLine("Response sent.");
+    }catch(Exception ex){
+        Console.WriteLine($"Error: {ex.Message}");
+    }finally
+    {
+        socket.Close();
+        socket.Dispose();
+        Console.WriteLine("Client disconnected.");
+    }
 }
 
 string GetBodyFromRequestString(string input, string stringToRemove)
