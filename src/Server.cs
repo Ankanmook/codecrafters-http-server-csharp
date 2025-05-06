@@ -44,7 +44,7 @@ async Task ProcessRequestAsyc(Socket socket)
 
 
         var response = isEcho || isUserAgent || isRoot ?
-            BuildHttpResponse(200, "OK", "text/plain", userAgentContent): 
+            BuildHttpResponse(200, "OK", "text/plain", userAgentContent) :
             BuildHttpResponse(404, "Not Found", string.Empty, string.Empty);
 
         await socket.SendAsync(response, SocketFlags.None); // send response
