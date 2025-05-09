@@ -42,17 +42,17 @@ async Task ProcessRequestAsyc(Socket socket)
         //if file does not exist in the directory then 404 not found
         //else fetch the file and open its content and sent the content size and content in utf 8 response
 
-        var userAgentContent = isEcho ? GetBodyFromRequestString(line, "GET /echo/").Split(" ")[0] :
+        var content = isEcho ? GetBodyFromRequestString(line, "GET /echo/").Split(" ")[0] :
         isUserAgent && userAgent != null ? GetBodyFromRequestString(userAgent, "User-Agent: ") :
-        isFiles ? GetBodyFromRequestString(line, "GET ").Split(" ")[0] :
+        isFiles ? GetBodyFromRequestString(line, "GET /files/").Split(" ")[0] :
         string.Empty;
 
         var response = isEcho || isUserAgent ?
-            BuildHttpResponse(200, "OK", "text/plain", userAgentContent) :
+            BuildHttpResponse(200, "OK", "text/plain", content) :
             isFiles ?
-            BuildHttpResponse(200, "OK", "application/octet-stream", userAgentContent) :
+            BuildHttpResponse(200, "OK", "application/octet-stream", content) :
             isRoot ?
-            BuildHttpResponse(200, "OK", "text/plain", userAgentContent) :
+            BuildHttpResponse(200, "OK", "text/plain", content) :
             BuildHttpResponse(404, "Not Found", string.Empty, string.Empty);
 
         await socket.SendAsync(response, SocketFlags.None); // send response
@@ -86,10 +86,11 @@ byte[] BuildHttpResponse(int statusCode, string status, string contentType, stri
     }
     else if (contentType == "application/octet-stream")
     {
-        if (File.Exists(content))
+        Console.WriteLine(Directory.GetCurrentDirectory().ToString());
+        if (File.Exists($"/tmp/data/codecrafters.io/http-server-tester/{content}"))
         {
             // get file content in content string above
-            string fileContent = File.ReadAllText(content);
+            string fileContent = File.ReadAllText($"/tmp/data/codecrafters.io/http-server-tester/{content}");
             return Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\nContent-Type: {contentType}\r\nContent-Length: {fileContent.Length}\r\n\r\n{fileContent}");
         }
     }
