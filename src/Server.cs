@@ -1,9 +1,8 @@
-using System.Diagnostics;
 using System.Net;
+using System.Net.Mime;
 using System.Net.Sockets;
 using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
+
 
 // You can use print statements as follows for debugging, they'll be visible when running tests.
 Console.WriteLine("Logs from your program will appear here!");
@@ -36,14 +35,23 @@ async Task ProcessRequestAsyc(Socket socket)
 
         var isEcho = line.StartsWith("GET /echo/");
         var isUserAgent = line.StartsWith("GET /user-agent");
+        var isFiles = line.StartsWith("GET /files/");
         var isRoot = line.StartsWith("GET / ") || line.StartsWith("GET /HTTP");
+
+
+        //if file does not exist in the directory then 404 not found
+        //else fetch the file and open its content and sent the content size and content in utf 8 response
 
         var userAgentContent = isEcho ? GetBodyFromRequestString(line, "GET /echo/").Split(" ")[0] :
         isUserAgent && userAgent != null ? GetBodyFromRequestString(userAgent, "User-Agent: ") :
+        isFiles ? GetBodyFromRequestString(line, "GET ").Split(" ")[0] :
         string.Empty;
 
-
-        var response = isEcho || isUserAgent || isRoot ?
+        var response = isEcho || isUserAgent ?
+            BuildHttpResponse(200, "OK", "text/plain", userAgentContent) :
+            isFiles ?
+            BuildHttpResponse(200, "OK", "application/octet-stream", userAgentContent) :
+            isRoot ?
             BuildHttpResponse(200, "OK", "text/plain", userAgentContent) :
             BuildHttpResponse(404, "Not Found", string.Empty, string.Empty);
 
@@ -62,15 +70,28 @@ async Task ProcessRequestAsyc(Socket socket)
     }
 }
 
-
 string GetBodyFromRequestString(string input, string stringToRemove)
 {
     return input.StartsWith(stringToRemove, StringComparison.InvariantCultureIgnoreCase) ? input[stringToRemove.Length..] : input;
 }
 
+
 byte[] BuildHttpResponse(int statusCode, string status, string contentType, string content)
 {
-    return statusCode == 200 ?
+    if (contentType == "text/plain")
+    {
+        return statusCode == 200 ?
         Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\nContent-Type: {contentType}\r\nContent-Length: {content.Length}\r\n\r\n{content}") :
         Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\n\r\n");
+    }
+    else if (contentType == "application/octet-stream")
+    {
+        if (File.Exists(content))
+        {
+            // get file content in content string above
+            string fileContent = File.ReadAllText(content);
+            return Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\nContent-Type: {contentType}\r\nContent-Length: {fileContent.Length}\r\n\r\n{fileContent}");
+        }
+    }
+    return Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\n\r\n");
 }
