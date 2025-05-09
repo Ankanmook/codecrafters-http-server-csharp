@@ -92,6 +92,8 @@ byte[] BuildHttpResponse(int statusCode, string status, string contentType, stri
             // get file content in content string above
             string fileContent = File.ReadAllText($"/tmp/data/codecrafters.io/http-server-tester/{content}");
             return Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\nContent-Type: {contentType}\r\nContent-Length: {fileContent.Length}\r\n\r\n{fileContent}");
+        }else{
+            return Encoding.UTF8.GetBytes($"HTTP/1.1 {404} {"Not Found"}\r\n\r\n");
         }
     }
     return Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\n\r\n");
