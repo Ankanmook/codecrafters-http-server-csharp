@@ -24,22 +24,15 @@ async Task ProcessRequestAsyc(Socket socket)
 {
     try
     {
-        var buffer = new byte[4096];
-        var bytesRead = await socket.ReceiveAsync(buffer); // receive request
-
-        var request = Encoding.UTF8.GetString(buffer, 0, bytesRead);
+        var request = await ReadRequestAsync(socket);
         Console.WriteLine("Request received.");
 
-        var lines = request.Split("\r\n");
-        var requestLine = lines.FirstOrDefault() ?? string.Empty;
-        var userAgentHeader = lines.FirstOrDefault(l => l.StartsWith("User-Agent:")) ?? string.Empty;
-
+        var (requestLine, userAgentHeader, body) = ParseRequest(request);
         var content = ExtractContent(requestLine, userAgentHeader, out bool isPost, out string contentType);
 
-        var body = lines.LastOrDefault();
         var response = isPost ?
-        await BuildHttpPostResponseAsync(201, "Created", contentType, content , body)
-        : await BuildHttpGetResponseAsync(
+        await BuildHttpPostResponseAsync(201, "Created", contentType, content, body) :
+        await BuildHttpGetResponseAsync(
             contentType == null ? 404 : 200,
             contentType == null ? "Not Found" : "OK",
             contentType ?? string.Empty,
@@ -60,6 +53,27 @@ async Task ProcessRequestAsyc(Socket socket)
         Console.WriteLine("Client disconnected.");
     }
 }
+
+async Task<string> ReadRequestAsync(Socket socket)
+{
+    var buffer = new byte[4096];
+    var bytesRead = await socket.ReceiveAsync(buffer);
+    return Encoding.UTF8.GetString(buffer, 0, bytesRead);
+}
+
+(string requestLine, string userAgentHeader, string body) ParseRequest(string request)
+{
+    var lines = request.Split("\r\n");
+    var requestLine = lines.FirstOrDefault() ?? string.Empty;
+    var userAgent = lines.FirstOrDefault(l => l.StartsWith("User-Agent:")) ?? string.Empty;
+
+    var body = request.Contains("\r\n\r\n")
+        ? request.Split("\r\n\r\n").LastOrDefault() ?? string.Empty
+        : string.Empty;
+
+    return (requestLine, userAgent, body);
+}
+
 
 string ExtractContent(string requestLine, string userAgentHeader, out bool isPost, out string contentType)
 {
@@ -101,7 +115,9 @@ string ExtractContent(string requestLine, string userAgentHeader, out bool isPos
 
 string GetBodyFromRequestString(string input, string stringToRemove)
 {
-    return input.StartsWith(stringToRemove, StringComparison.InvariantCultureIgnoreCase) ? input[stringToRemove.Length..] : input;
+    return input.StartsWith(stringToRemove, StringComparison.InvariantCultureIgnoreCase) ?
+    input[stringToRemove.Length..] :
+    input;
 }
 
 async Task<byte[]> BuildHttpPostResponseAsync(int statusCode, string status, string contentType, string fileName, string body)
