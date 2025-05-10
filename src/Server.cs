@@ -31,32 +31,18 @@ async Task ProcessRequestAsyc(Socket socket)
         Console.WriteLine("Request received.");
 
         var lines = request.Split("\r\n");
-        var line = lines.First();
-        var userAgent = lines.FirstOrDefault(l => l.StartsWith("User-Agent:"));
+        var requestLine = lines.FirstOrDefault() ?? string.Empty;
+        var userAgentHeader = lines.FirstOrDefault(l => l.StartsWith("User-Agent:")) ?? string.Empty;
 
-        var isEcho = line.StartsWith("GET /echo/");
-        var isUserAgent = line.StartsWith("GET /user-agent");
-        var isFiles = line.StartsWith("GET /files/");
-        var isRoot = line.StartsWith("GET / ") || line.StartsWith("GET /HTTP");
+        var content = ExtractContent(requestLine, userAgentHeader, out string contentType);
+        var response = await BuildHttpResponseAsync(
+            contentType == null ? 404 : 200,
+            contentType == null ? "Not Found" : "OK",
+            contentType ?? string.Empty,
+            content
+        );
 
-
-        //if file does not exist in the directory then 404 not found
-        //else fetch the file and open its content and sent the content size and content in utf 8 response
-
-        var content = isEcho ? GetBodyFromRequestString(line, "GET /echo/").Split(" ")[0] :
-        isUserAgent && userAgent != null ? GetBodyFromRequestString(userAgent, "User-Agent: ") :
-        isFiles ? GetBodyFromRequestString(line, "GET /files/").Split(" ")[0] :
-        string.Empty;
-
-        var response = isEcho || isUserAgent ?
-            BuildHttpResponse(200, "OK", "text/plain", content) :
-            isFiles ?
-            BuildHttpResponse(200, "OK", "application/octet-stream", content) :
-            isRoot ?
-            BuildHttpResponse(200, "OK", "text/plain", content) :
-            BuildHttpResponse(404, "Not Found", string.Empty, string.Empty);
-
-        await socket.SendAsync(await response, SocketFlags.None); // send response
+        await socket.SendAsync(response, SocketFlags.None); // send response
         Console.WriteLine("Response sent.");
     }
     catch (Exception ex)
@@ -71,20 +57,50 @@ async Task ProcessRequestAsyc(Socket socket)
     }
 }
 
+string ExtractContent(string requestLine, string userAgentHeader, out string contentType)
+{
+    if (requestLine.StartsWith("GET /echo/"))
+    {
+        contentType = "text/plain";
+        return GetBodyFromRequestString(requestLine, "GET /echo/").Split(" ")[0];
+    }
+
+    if (requestLine.StartsWith("GET /user-agent"))
+    {
+        contentType = "text/plain";
+        return GetBodyFromRequestString(userAgentHeader, "User-Agent: ");
+    }
+
+    if (requestLine.StartsWith("GET /files/"))
+    {
+        contentType = "application/octet-stream";
+        return GetBodyFromRequestString(requestLine, "GET /files/").Split(" ")[0];
+    }
+
+    if (requestLine.StartsWith("GET / ") || requestLine.StartsWith("GET /HTTP"))
+    {
+        contentType = "text/plain";
+        return string.Empty;
+    }
+
+    contentType = null;
+    return string.Empty;
+}
+
 string GetBodyFromRequestString(string input, string stringToRemove)
 {
     return input.StartsWith(stringToRemove, StringComparison.InvariantCultureIgnoreCase) ? input[stringToRemove.Length..] : input;
 }
 
 
-async Task<byte[]> BuildHttpResponse(int statusCode, string status, string contentType, string content)
+async Task<byte[]> BuildHttpResponseAsync(int statusCode, string status, string contentType, string content)
 {
     string baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
     if (contentType == "text/plain")
     {
         var response = statusCode == 200 ?
-        $"{baseResponse}Content-Type: {contentType}\r\n"+
-        $"Content-Length: {content.Length}\r\n\r\n"+
+        $"{baseResponse}Content-Type: {contentType}\r\n" +
+        $"Content-Length: {content.Length}\r\n\r\n" +
         $"{content}" :
         $"{baseResponse}\r\n";
 
@@ -97,9 +113,9 @@ async Task<byte[]> BuildHttpResponse(int statusCode, string status, string conte
         if (File.Exists($"{filePath}"))
         {
             var fileContent = await File.ReadAllTextAsync($"{filePath}");
-            var response =  $"{baseResponse}"+
-            $"Content-Type: {contentType}\r\n"+
-            $"Content-Length: {fileContent.Length}\r\n\r\n"+
+            var response = $"{baseResponse}" +
+            $"Content-Type: {contentType}\r\n" +
+            $"Content-Length: {fileContent.Length}\r\n\r\n" +
             $"{fileContent}";
             return Encoding.UTF8.GetBytes(response);
         }
