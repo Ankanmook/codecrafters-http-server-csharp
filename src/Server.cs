@@ -1,9 +1,9 @@
+using System.IO.Enumeration;
 using System.Net;
-using System.Net.Mime;
 using System.Net.Sockets;
 using System.Text;
-using System.Threading.Tasks;
 
+const string fileBasePath = "/tmp/data/codecrafters.io/http-server-tester/";
 
 // You can use print statements as follows for debugging, they'll be visible when running tests.
 Console.WriteLine("Logs from your program will appear here!");
@@ -24,7 +24,7 @@ async Task ProcessRequestAsyc(Socket socket)
 {
     try
     {
-        var buffer = new byte[1024];
+        var buffer = new byte[4096];
         var bytesRead = await socket.ReceiveAsync(buffer); // receive request
 
         var request = Encoding.UTF8.GetString(buffer, 0, bytesRead);
@@ -34,8 +34,12 @@ async Task ProcessRequestAsyc(Socket socket)
         var requestLine = lines.FirstOrDefault() ?? string.Empty;
         var userAgentHeader = lines.FirstOrDefault(l => l.StartsWith("User-Agent:")) ?? string.Empty;
 
-        var content = ExtractContent(requestLine, userAgentHeader, out string contentType);
-        var response = await BuildHttpResponseAsync(
+        var content = ExtractContent(requestLine, userAgentHeader, out bool isPost, out string contentType);
+
+        var body = lines.LastOrDefault();
+        var response = isPost ?
+        await BuildHttpPostResponseAsync(201, "Created", contentType, content , body)
+        : await BuildHttpGetResponseAsync(
             contentType == null ? 404 : 200,
             contentType == null ? "Not Found" : "OK",
             contentType ?? string.Empty,
@@ -57,8 +61,9 @@ async Task ProcessRequestAsyc(Socket socket)
     }
 }
 
-string ExtractContent(string requestLine, string userAgentHeader, out string contentType)
+string ExtractContent(string requestLine, string userAgentHeader, out bool isPost, out string contentType)
 {
+    isPost = false;
     if (requestLine.StartsWith("GET /echo/"))
     {
         contentType = "text/plain";
@@ -83,6 +88,13 @@ string ExtractContent(string requestLine, string userAgentHeader, out string con
         return string.Empty;
     }
 
+    if (requestLine.StartsWith("POST /files/"))
+    {
+        isPost = true;
+        contentType = "application/octet-stream";
+        return GetBodyFromRequestString(requestLine, "POST /files/").Split(" ")[0];
+    }
+
     contentType = null;
     return string.Empty;
 }
@@ -92,8 +104,16 @@ string GetBodyFromRequestString(string input, string stringToRemove)
     return input.StartsWith(stringToRemove, StringComparison.InvariantCultureIgnoreCase) ? input[stringToRemove.Length..] : input;
 }
 
+async Task<byte[]> BuildHttpPostResponseAsync(int statusCode, string status, string contentType, string fileName, string body)
+{
+    string baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
 
-async Task<byte[]> BuildHttpResponseAsync(int statusCode, string status, string contentType, string content)
+    var saveFilePath = $"{fileBasePath}{fileName}";
+    await File.WriteAllTextAsync(saveFilePath, body);
+    return Encoding.UTF8.GetBytes($"{baseResponse}\r\n");
+}
+
+async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, string contentType, string content)
 {
     string baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
     if (contentType == "text/plain")
@@ -108,7 +128,7 @@ async Task<byte[]> BuildHttpResponseAsync(int statusCode, string status, string 
     }
     else if (contentType == "application/octet-stream")
     {
-        var filePath = $"/tmp/data/codecrafters.io/http-server-tester/{content}";
+        var filePath = $"{fileBasePath}{content}";
 
         if (File.Exists($"{filePath}"))
         {
