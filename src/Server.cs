@@ -78,23 +78,32 @@ string GetBodyFromRequestString(string input, string stringToRemove)
 
 byte[] BuildHttpResponse(int statusCode, string status, string contentType, string content)
 {
+    string baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
     if (contentType == "text/plain")
     {
-        return statusCode == 200 ?
-        Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\nContent-Type: {contentType}\r\nContent-Length: {content.Length}\r\n\r\n{content}") :
-        Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\n\r\n");
+        var response = statusCode == 200 ?
+        $"{baseResponse}Content-Type: {contentType}\r\nContent-Length: {content.Length}\r\n\r\n{content}" :
+        $"{baseResponse}\r\n";
+
+        return Encoding.UTF8.GetBytes(response);
     }
     else if (contentType == "application/octet-stream")
     {
-        Console.WriteLine(Directory.GetCurrentDirectory().ToString());
-        if (File.Exists($"/tmp/data/codecrafters.io/http-server-tester/{content}"))
+        var filePath = $"/tmp/data/codecrafters.io/http-server-tester/{content}";
+
+        if (File.Exists($"{filePath}"))
         {
-            // get file content in content string above
-            string fileContent = File.ReadAllText($"/tmp/data/codecrafters.io/http-server-tester/{content}");
-            return Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\nContent-Type: {contentType}\r\nContent-Length: {fileContent.Length}\r\n\r\n{fileContent}");
-        }else{
+            var fileContent = File.ReadAllText($"{filePath}");
+            var response =  $"{baseResponse}"+
+            $"Content-Type: {contentType}\r\n"+
+            $"Content-Length: {fileContent.Length}\r\n\r\n"+
+            $"{fileContent}";
+            return Encoding.UTF8.GetBytes(response);
+        }
+        else
+        {
             return Encoding.UTF8.GetBytes($"HTTP/1.1 {404} {"Not Found"}\r\n\r\n");
         }
     }
-    return Encoding.UTF8.GetBytes($"HTTP/1.1 {statusCode} {status}\r\n\r\n");
+    return Encoding.UTF8.GetBytes($"{baseResponse}\r\n");
 }
