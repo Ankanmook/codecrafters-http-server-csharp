@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Mime;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading.Tasks;
 
 
 // You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -55,7 +56,7 @@ async Task ProcessRequestAsyc(Socket socket)
             BuildHttpResponse(200, "OK", "text/plain", content) :
             BuildHttpResponse(404, "Not Found", string.Empty, string.Empty);
 
-        await socket.SendAsync(response, SocketFlags.None); // send response
+        await socket.SendAsync(await response, SocketFlags.None); // send response
         Console.WriteLine("Response sent.");
     }
     catch (Exception ex)
@@ -76,13 +77,15 @@ string GetBodyFromRequestString(string input, string stringToRemove)
 }
 
 
-byte[] BuildHttpResponse(int statusCode, string status, string contentType, string content)
+async Task<byte[]> BuildHttpResponse(int statusCode, string status, string contentType, string content)
 {
     string baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
     if (contentType == "text/plain")
     {
         var response = statusCode == 200 ?
-        $"{baseResponse}Content-Type: {contentType}\r\nContent-Length: {content.Length}\r\n\r\n{content}" :
+        $"{baseResponse}Content-Type: {contentType}\r\n"+
+        $"Content-Length: {content.Length}\r\n\r\n"+
+        $"{content}" :
         $"{baseResponse}\r\n";
 
         return Encoding.UTF8.GetBytes(response);
@@ -93,7 +96,7 @@ byte[] BuildHttpResponse(int statusCode, string status, string contentType, stri
 
         if (File.Exists($"{filePath}"))
         {
-            var fileContent = File.ReadAllText($"{filePath}");
+            var fileContent = await File.ReadAllTextAsync($"{filePath}");
             var response =  $"{baseResponse}"+
             $"Content-Type: {contentType}\r\n"+
             $"Content-Length: {fileContent.Length}\r\n\r\n"+
