@@ -27,16 +27,17 @@ async Task ProcessRequestAsyc(Socket socket)
         var request = await ReadRequestAsync(socket);
         Console.WriteLine("Request received.");
 
-        var (requestLine, userAgentHeader, body) = ParseRequest(request);
+        var (requestLine, userAgentHeader, body, encoding) = ParseRequest(request);
         var content = ExtractContent(requestLine, userAgentHeader, out bool isPost, out string contentType);
 
         var response = isPost ?
-        await BuildHttpPostResponseAsync(201, "Created", contentType, content, body) :
+        await BuildHttpPostResponseAsync(201, "Created", contentType, content, body, encoding) :
         await BuildHttpGetResponseAsync(
             contentType == null ? 404 : 200,
             contentType == null ? "Not Found" : "OK",
             contentType ?? string.Empty,
-            content
+            content,
+            encoding
         );
 
         await socket.SendAsync(response, SocketFlags.None); // send response
@@ -61,17 +62,19 @@ async Task<string> ReadRequestAsync(Socket socket)
     return Encoding.UTF8.GetString(buffer, 0, bytesRead);
 }
 
-(string requestLine, string userAgentHeader, string body) ParseRequest(string request)
+(string requestLine, string userAgentHeader, string body, string encoding) ParseRequest(string request)
 {
     var lines = request.Split("\r\n");
     var requestLine = lines.FirstOrDefault() ?? string.Empty;
     var userAgent = lines.FirstOrDefault(l => l.StartsWith("User-Agent:")) ?? string.Empty;
+    var encoding = GetBodyFromRequestString(lines.FirstOrDefault(l => l.StartsWith("Accept-Encoding:")) ??
+     string.Empty, "Accept-Encoding: ");
 
     var body = request.Contains("\r\n\r\n")
         ? request.Split("\r\n\r\n").LastOrDefault() ?? string.Empty
         : string.Empty;
 
-    return (requestLine, userAgent, body);
+    return (requestLine, userAgent, body, encoding);
 }
 
 
@@ -120,7 +123,7 @@ string GetBodyFromRequestString(string input, string stringToRemove)
     input;
 }
 
-async Task<byte[]> BuildHttpPostResponseAsync(int statusCode, string status, string contentType, string fileName, string body)
+async Task<byte[]> BuildHttpPostResponseAsync(int statusCode, string status, string contentType, string fileName, string body, string encoding)
 {
     string baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
 
@@ -129,13 +132,14 @@ async Task<byte[]> BuildHttpPostResponseAsync(int statusCode, string status, str
     return Encoding.UTF8.GetBytes($"{baseResponse}\r\n");
 }
 
-async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, string contentType, string content)
+async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, string contentType, string content, string encoding)
 {
     string baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
     if (contentType == "text/plain")
     {
         var response = statusCode == 200 ?
         $"{baseResponse}Content-Type: {contentType}\r\n" +
+        $"Content-Encoding: {encoding}\r\n" +
         $"Content-Length: {content.Length}\r\n\r\n" +
         $"{content}" :
         $"{baseResponse}\r\n";
@@ -151,6 +155,7 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
             var fileContent = await File.ReadAllTextAsync($"{filePath}");
             var response = $"{baseResponse}" +
             $"Content-Type: {contentType}\r\n" +
+            $"Content-Encoding: {encoding}\r\n" +
             $"Content-Length: {fileContent.Length}\r\n\r\n" +
             $"{fileContent}";
             return Encoding.UTF8.GetBytes(response);
