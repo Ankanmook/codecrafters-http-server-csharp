@@ -171,9 +171,9 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
 
 string GetContentEncoding(string encoding)
 {
-    if (encoding == "gzip")
-    {
-        return $"Content-Encoding: {encoding}\r\n";
-    }
-    return string.Empty;
+    return encoding
+        .Split(',')
+        .Any(scheme => scheme.Trim().Equals("gzip", StringComparison.OrdinalIgnoreCase)) ?
+        $"Content-Encoding: {encoding}\r\n" :
+        string.Empty;
 }
