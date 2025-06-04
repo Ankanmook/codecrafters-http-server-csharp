@@ -174,6 +174,6 @@ string GetContentEncoding(string encoding)
     return encoding
         .Split(',')
         .Any(scheme => scheme.Trim().Equals("gzip", StringComparison.OrdinalIgnoreCase)) ?
-        $"Content-Encoding: {encoding}\r\n" :
+        $"Content-Encoding: gzip\r\n" :
         string.Empty;
 }
