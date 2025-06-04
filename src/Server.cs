@@ -138,8 +138,9 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
     if (contentType == "text/plain")
     {
         var response = statusCode == 200 ?
-        $"{baseResponse}Content-Type: {contentType}\r\n" +
-        $"Content-Encoding: {encoding}\r\n" +
+        $"{baseResponse}" +
+        $"Content-Type: {contentType}\r\n" +
+        $"{GetContentEncoding(encoding)}" +
         $"Content-Length: {content.Length}\r\n\r\n" +
         $"{content}" :
         $"{baseResponse}\r\n";
@@ -155,7 +156,7 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
             var fileContent = await File.ReadAllTextAsync($"{filePath}");
             var response = $"{baseResponse}" +
             $"Content-Type: {contentType}\r\n" +
-            $"Content-Encoding: {encoding}\r\n" +
+            $"{GetContentEncoding(encoding)}" +
             $"Content-Length: {fileContent.Length}\r\n\r\n" +
             $"{fileContent}";
             return Encoding.UTF8.GetBytes(response);
@@ -166,4 +167,13 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
         }
     }
     return Encoding.UTF8.GetBytes($"{baseResponse}\r\n");
+}
+
+string GetContentEncoding(string encoding)
+{
+    if (encoding == "gzip")
+    {
+        return $"Content-Encoding: {encoding}\r\n";
+    }
+    return string.Empty;
 }
