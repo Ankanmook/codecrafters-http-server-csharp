@@ -183,7 +183,7 @@ byte[] CompressContent(string content)
     var bytes = Encoding.UTF8.GetBytes(content);
 
     using var output = new MemoryStream();
-    using (var gzip = new GZipStream(output, CompressionLevel.Optimal))
+    using (var gzip = new GZipStream(output, CompressionLevel.Optimal, leaveOpen: true))
     {
         gzip.Write(bytes, 0, bytes.Length);
     }
