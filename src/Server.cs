@@ -141,15 +141,14 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
 
     if (contentType == "text/plain")
     {
+         var bodyBytes = useGzip ? CompressContent(content) : Encoding.UTF8.GetBytes(content);
+
         var header = $"{baseResponse}" +
         $"Content-Type: {contentType}\r\n" +
         $"{GetContentEncoding(encoding)}" +
-        $"Content-Length: {content.Length}\r\n\r\n";
+        $"Content-Length: {bodyBytes.Length}\r\n\r\n";
 
         var headerBytes = Encoding.UTF8.GetBytes(header);
-
-        var bodyBytes = useGzip ? CompressContent(content) : Encoding.UTF8.GetBytes(content);
-
         return Combine(headerBytes, bodyBytes);
     }
     else if (contentType == "application/octet-stream")
@@ -159,14 +158,14 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
         if (File.Exists($"{filePath}"))
         {
             var fileContent = await File.ReadAllTextAsync($"{filePath}");
+            var bodyBytes = useGzip ? CompressContent(fileContent) : Encoding.UTF8.GetBytes(fileContent);
+
             var header = $"{baseResponse}" +
             $"Content-Type: {contentType}\r\n" +
             $"{GetContentEncoding(encoding)}" +
-            $"Content-Length: {fileContent.Length}\r\n\r\n";
+            $"Content-Length: {bodyBytes.Length}\r\n\r\n";
 
             var headerBytes = Encoding.UTF8.GetBytes(header);
-
-            var bodyBytes = useGzip ? CompressContent(fileContent) : Encoding.UTF8.GetBytes(fileContent);
 
             return Combine(headerBytes, bodyBytes);
         }
