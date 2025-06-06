@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.IO.Enumeration;
 using System.Net;
 using System.Net.Sockets;
@@ -134,18 +135,22 @@ async Task<byte[]> BuildHttpPostResponseAsync(int statusCode, string status, str
 
 async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, string contentType, string content, string encoding)
 {
-    string baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
+    var baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
+
+    var useGzip = encoding?.ToLowerInvariant().Contains("gzip", StringComparison.InvariantCultureIgnoreCase) == true;
+
     if (contentType == "text/plain")
     {
-        var response = statusCode == 200 ?
-        $"{baseResponse}" +
+        var header = $"{baseResponse}" +
         $"Content-Type: {contentType}\r\n" +
         $"{GetContentEncoding(encoding)}" +
-        $"Content-Length: {content.Length}\r\n\r\n" +
-        $"{content}" :
-        $"{baseResponse}\r\n";
+        $"Content-Length: {content.Length}\r\n\r\n";
 
-        return Encoding.UTF8.GetBytes(response);
+        var headerBytes = Encoding.UTF8.GetBytes(header);
+
+        var bodyBytes = useGzip ? CompressContent(content) : Encoding.UTF8.GetBytes(content);
+
+        return Combine(headerBytes, bodyBytes);
     }
     else if (contentType == "application/octet-stream")
     {
@@ -154,12 +159,16 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
         if (File.Exists($"{filePath}"))
         {
             var fileContent = await File.ReadAllTextAsync($"{filePath}");
-            var response = $"{baseResponse}" +
+            var header = $"{baseResponse}" +
             $"Content-Type: {contentType}\r\n" +
             $"{GetContentEncoding(encoding)}" +
-            $"Content-Length: {fileContent.Length}\r\n\r\n" +
-            $"{fileContent}";
-            return Encoding.UTF8.GetBytes(response);
+            $"Content-Length: {fileContent.Length}\r\n\r\n";
+
+            var headerBytes = Encoding.UTF8.GetBytes(header);
+
+            var bodyBytes = useGzip ? CompressContent(fileContent) : Encoding.UTF8.GetBytes(fileContent);
+
+            return Combine(headerBytes, bodyBytes);
         }
         else
         {
@@ -169,10 +178,30 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
     return Encoding.UTF8.GetBytes($"{baseResponse}\r\n");
 }
 
-string GetContentEncoding(string encoding)
+byte[] CompressContent(string content)
 {
-    return encoding
-        .Split(',')
+    var bytes = Encoding.UTF8.GetBytes(content);
+
+    using var output = new MemoryStream();
+    using (var gzip = new GZipStream(output, CompressionLevel.Optimal))
+    {
+        gzip.Write(bytes, 0, bytes.Length);
+    }
+    return output.ToArray();
+}
+
+byte[] Combine(byte[] first, byte[] second)
+{
+    var result = new byte[first.Length + second.Length];
+    Buffer.BlockCopy(first, 0, result, 0, first.Length);
+    Buffer.BlockCopy(second, 0, result, first.Length, second.Length);
+    return result;
+}
+
+string GetContentEncoding(string? encoding)
+{
+    return !string.IsNullOrEmpty(encoding) &&
+        encoding.Split(',')
         .Any(scheme => scheme.Trim().Equals("gzip", StringComparison.OrdinalIgnoreCase)) ?
         $"Content-Encoding: gzip\r\n" :
         string.Empty;
