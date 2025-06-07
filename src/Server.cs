@@ -34,9 +34,7 @@ async Task ProcessRequestAsyc(Socket socket)
             var (requestLine, userAgentHeader, body, encoding, connectionHeader) = ParseRequest(request);
             var content = ExtractContent(requestLine, userAgentHeader, out bool isPost, out string contentType);
 
-            keepAlive = !(string.IsNullOrEmpty(connectionHeader) ||
-                            connectionHeader.Trim().
-                            Equals("close", StringComparison.OrdinalIgnoreCase));
+            keepAlive = !connectionHeader.Trim().Equals("close", StringComparison.OrdinalIgnoreCase);
 
             var response = isPost ?
             await BuildHttpPostResponseAsync(201, "Created", contentType, content, body, encoding, keepAlive) :
@@ -158,7 +156,7 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
         var header = $"{baseResponse}" +
         $"Content-Type: {contentType}\r\n" +
         $"{GetContentEncoding(encoding)}" +
-         $"{GetConnectionHeader(keepAlive)}"+
+        $"{GetConnectionHeader(keepAlive)}" +
         $"Content-Length: {bodyBytes.Length}\r\n\r\n";
 
         var headerBytes = Encoding.UTF8.GetBytes(header);
@@ -176,7 +174,7 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
             var header = $"{baseResponse}" +
             $"Content-Type: {contentType}\r\n" +
             $"{GetContentEncoding(encoding)}" +
-            $"{GetConnectionHeader(keepAlive)}"+
+            $"{GetConnectionHeader(keepAlive)}" +
             $"Content-Length: {bodyBytes.Length}\r\n\r\n";
 
             var headerBytes = Encoding.UTF8.GetBytes(header);
