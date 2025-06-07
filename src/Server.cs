@@ -24,24 +24,29 @@ async Task ProcessRequestAsyc(Socket socket)
 {
     try
     {
-        var request = await ReadRequestAsync(socket);
-        Console.WriteLine("Request received.");
+        bool keepAlive = true;
 
-        var (requestLine, userAgentHeader, body, encoding) = ParseRequest(request);
-        var content = ExtractContent(requestLine, userAgentHeader, out bool isPost, out string contentType);
+        while (keepAlive)
+        {
+            var request = await ReadRequestAsync(socket);
+            Console.WriteLine("Request received.");
 
-        var response = isPost ?
-        await BuildHttpPostResponseAsync(201, "Created", contentType, content, body, encoding) :
-        await BuildHttpGetResponseAsync(
-            contentType == null ? 404 : 200,
-            contentType == null ? "Not Found" : "OK",
-            contentType ?? string.Empty,
-            content,
-            encoding
-        );
+            var (requestLine, userAgentHeader, body, encoding) = ParseRequest(request);
+            var content = ExtractContent(requestLine, userAgentHeader, out bool isPost, out string contentType);
+            
+            var response = isPost ?
+            await BuildHttpPostResponseAsync(201, "Created", contentType, content, body, encoding) :
+            await BuildHttpGetResponseAsync(
+                contentType == null ? 404 : 200,
+                contentType == null ? "Not Found" : "OK",
+                contentType ?? string.Empty,
+                content,
+                encoding
+            );
 
-        await socket.SendAsync(response, SocketFlags.None); // send response
-        Console.WriteLine("Response sent.");
+            await socket.SendAsync(response, SocketFlags.None); // send response
+            Console.WriteLine("Response sent.");
+        }
     }
     catch (Exception ex)
     {
@@ -140,7 +145,7 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
 
     if (contentType == "text/plain")
     {
-         var bodyBytes = useGzip ? CompressContent(content) : Encoding.UTF8.GetBytes(content);
+        var bodyBytes = useGzip ? CompressContent(content) : Encoding.UTF8.GetBytes(content);
 
         var header = $"{baseResponse}" +
         $"Content-Type: {contentType}\r\n" +
