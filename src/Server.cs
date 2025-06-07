@@ -16,7 +16,7 @@ while (true)
     var socket = await server.AcceptSocketAsync(); // wait for client
     Console.WriteLine("Client connected.");
 
-    // Run each connection in parallel
+    // Run each connection concurrently
     _ = ProcessRequestAsyc(socket);
 }
 
@@ -57,17 +57,33 @@ async Task ProcessRequestAsyc(Socket socket)
     }
     finally
     {
-        socket.Shutdown(SocketShutdown.Both);
-        socket.Close();
-        Console.WriteLine("Client disconnected.");
+        if (socket.Connected)
+        {
+            socket.Shutdown(SocketShutdown.Both);
+            socket.Close();
+            Console.WriteLine("Client disconnected.");
+        }
     }
 }
 
 async Task<string> ReadRequestAsync(Socket socket)
 {
     var buffer = new byte[4096];
-    var bytesRead = await socket.ReceiveAsync(buffer);
-    return Encoding.UTF8.GetString(buffer, 0, bytesRead);
+
+    var requestBuilder = new StringBuilder();
+
+    while (true)
+    {
+        var bytesRead = await socket.ReceiveAsync(buffer);
+        if (bytesRead == 0) break; // client closed connection
+
+        requestBuilder.Append(Encoding.UTF8.GetString(buffer, 0, bytesRead));
+
+        // Headers are terminated by a blank line
+        if (requestBuilder.ToString().Contains("\r\n\r\n")) break;
+    }
+
+    return requestBuilder.ToString();
 }
 
 (string requestLine, string userAgentHeader, string body, string encoding, string connectionHeader) ParseRequest(string request)
