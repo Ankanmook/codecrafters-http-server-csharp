@@ -31,17 +31,22 @@ async Task ProcessRequestAsyc(Socket socket)
             var request = await ReadRequestAsync(socket);
             Console.WriteLine("Request received.");
 
-            var (requestLine, userAgentHeader, body, encoding) = ParseRequest(request);
+            var (requestLine, userAgentHeader, body, encoding, connectionHeader) = ParseRequest(request);
             var content = ExtractContent(requestLine, userAgentHeader, out bool isPost, out string contentType);
-            
+
+            keepAlive = !(string.IsNullOrEmpty(connectionHeader) ||
+                            connectionHeader.Trim().
+                            Equals("close", StringComparison.OrdinalIgnoreCase));
+
             var response = isPost ?
-            await BuildHttpPostResponseAsync(201, "Created", contentType, content, body, encoding) :
+            await BuildHttpPostResponseAsync(201, "Created", contentType, content, body, encoding, keepAlive) :
             await BuildHttpGetResponseAsync(
                 contentType == null ? 404 : 200,
                 contentType == null ? "Not Found" : "OK",
                 contentType ?? string.Empty,
                 content,
-                encoding
+                encoding,
+                keepAlive
             );
 
             await socket.SendAsync(response, SocketFlags.None); // send response
@@ -67,19 +72,22 @@ async Task<string> ReadRequestAsync(Socket socket)
     return Encoding.UTF8.GetString(buffer, 0, bytesRead);
 }
 
-(string requestLine, string userAgentHeader, string body, string encoding) ParseRequest(string request)
+(string requestLine, string userAgentHeader, string body, string encoding, string connectionHeader) ParseRequest(string request)
 {
     var lines = request.Split("\r\n");
     var requestLine = lines.FirstOrDefault() ?? string.Empty;
     var userAgent = lines.FirstOrDefault(l => l.StartsWith("User-Agent:")) ?? string.Empty;
-    var encoding = GetBodyFromRequestString(lines.FirstOrDefault(l => l.StartsWith("Accept-Encoding:")) ??
+    var encoding = GetBodyFromRequestString(lines.FirstOrDefault(l => l.StartsWith("Accept-Encoding:", StringComparison.OrdinalIgnoreCase)) ??
      string.Empty, "Accept-Encoding: ");
+
+    var connectionHeader = GetBodyFromRequestString(lines.FirstOrDefault(l => l.StartsWith("Connection:", StringComparison.OrdinalIgnoreCase)) ??
+    string.Empty, "Connection: ");
 
     var body = request.Contains("\r\n\r\n")
         ? request.Split("\r\n\r\n").LastOrDefault() ?? string.Empty
         : string.Empty;
 
-    return (requestLine, userAgent, body, encoding);
+    return (requestLine, userAgent, body, encoding, connectionHeader);
 }
 
 
@@ -128,7 +136,7 @@ string GetBodyFromRequestString(string input, string stringToRemove)
     input;
 }
 
-async Task<byte[]> BuildHttpPostResponseAsync(int statusCode, string status, string contentType, string fileName, string body, string encoding)
+async Task<byte[]> BuildHttpPostResponseAsync(int statusCode, string status, string contentType, string fileName, string body, string encoding, bool keepAlive)
 {
     string baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
 
@@ -137,7 +145,7 @@ async Task<byte[]> BuildHttpPostResponseAsync(int statusCode, string status, str
     return Encoding.UTF8.GetBytes($"{baseResponse}\r\n");
 }
 
-async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, string contentType, string content, string encoding)
+async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, string contentType, string content, string encoding, bool keepAlive)
 {
     var baseResponse = $"HTTP/1.1 {statusCode} {status}\r\n";
 
@@ -150,6 +158,7 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
         var header = $"{baseResponse}" +
         $"Content-Type: {contentType}\r\n" +
         $"{GetContentEncoding(encoding)}" +
+         $"{GetConnectionHeader(keepAlive)}"+
         $"Content-Length: {bodyBytes.Length}\r\n\r\n";
 
         var headerBytes = Encoding.UTF8.GetBytes(header);
@@ -167,6 +176,7 @@ async Task<byte[]> BuildHttpGetResponseAsync(int statusCode, string status, stri
             var header = $"{baseResponse}" +
             $"Content-Type: {contentType}\r\n" +
             $"{GetContentEncoding(encoding)}" +
+            $"{GetConnectionHeader(keepAlive)}"+
             $"Content-Length: {bodyBytes.Length}\r\n\r\n";
 
             var headerBytes = Encoding.UTF8.GetBytes(header);
@@ -208,4 +218,11 @@ string GetContentEncoding(string? encoding)
         .Any(scheme => scheme.Trim().Equals("gzip", StringComparison.OrdinalIgnoreCase)) ?
         $"Content-Encoding: gzip\r\n" :
         string.Empty;
+}
+
+string GetConnectionHeader(bool keepAlive)
+{
+    return keepAlive ?
+    string.Empty :
+    "Connection: close\r\n";
 }
